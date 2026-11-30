@@ -55,6 +55,20 @@ Source: the user's **local** `C:\IPTV-Manager\data\audit\latest-inventory.json` 
 
 **One next operation:** collect the **actions** of the five listed Scheduled Tasks and the effective StreamGate provider configuration / Caddy 9190 mapping (redact URLs/tokens). This is a read-only reference check, not a new scan of channel URLs. Then perform one approved cutover and delete the old SuperTV material as part of the same change record. Update this README with actual freed bytes and retained final paths. No new pilots or one-off scanner scripts.
 
+## Verified Windows Scheduled Task actions (30 Nov 2026)
+
+The operator provided actual task action commands. All five tasks named `IPTV-Manager*` point to legacy scripts inside **`C:\ReservLampac`**, not to the intended production source root `C:\IPTV-Manager`. Task name alone was **not** sufficient to establish its role.
+
+| Windows task | Status | Action script | Transition decision |
+|---|---|---|---|
+| `IPTV-Manager-EPG-UA-6h` | Ready | `C:\ReservLampac\IPTV-TaskDiagnostics\Invoke-IPTVTaskDiagnostic.ps1 -Key EPG-UA` | **KEEP** until UA EPG migrated without interruption; this is a separate Ukrainian service |
+| `IPTV-Manager-RU-Discovery-Daily` | Disabled | `C:\ReservLampac\IPTVPlus\RU-Monitor\Run-IPTV-RU-Monitor-v1.ps1 -Mode Discovery` | **REMOVE after final cutover** and dependency check, not needed for new SuperTV |
+| `IPTV-Manager-RU-Health-6h` | Ready | `C:\ReservLampac\IPTV-TaskDiagnostics\Invoke-IPTVTaskDiagnostic.ps1 -Key RU-Health` | **REVIEW BEFORE RETIRING**; this is a diagnostic wrapper and could monitor old RU channels |
+| `IPTV-Manager-RU-UA` | Disabled | `C:\ReservLampac\IPTVPlus\Managed\IPTV-Manager-RU-UA.ps1` | **REMOVE after final cutover** and dependency check |
+| `IPTV-Manager-v2-Nightly` | Ready | `C:\ReservLampac\IPTVPlus\CatalogV2\Invoke-IPTV-Manager-v2-Nightly-v1.ps1` | **FIRST PRIORITY: inspect this one script** for output/catalog writes, source dependencies and scheduled side effects; do NOT assume the label v2 means the new project; must be retired/replaced in final architecture |
+
+All current task actions were observed via read-only `Get-ScheduledTask`; **no tasks were disabled or deleted** by this GitHub documentation change. Next: inspect the real contents of `Invoke-IPTV-Manager-v2-Nightly-v1.ps1` (and its invoked scripts if necessary), then make one explicit controlled cutover/cleanup change. Never delete `C:\ReservLampac\IPTVPlus` while scheduled tasks still use it.
+
 ## Security and boundaries
 
 No private M3U, upstream URLs, credentials, bearer tokens, private logs or inventory containing secrets are committed to the public repo. Working Lampac, UA IPTV, Caddy routes and other shared services remain unchanged until a controlled and approved cutover.
