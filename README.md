@@ -185,6 +185,19 @@ Any previous suggestion of a self-contained `SuperTV-1895-Chrome-Review.html` is
 - **Publication NOT DONE:** earlier command attempted to replace public `Supertelevidenie-219934d79859eb0723966291.m3u` via `[IO.File]::Replace($tmp,$dest,$null)`; PowerShell/.NET threw a path-empty exception. Handler should have restored prior destination from backup, but restoration has not yet been verified. **Do not claim published 1895 yet.** Avoid null backup argument on File.Replace.
 - Next operation must publish canonical 1895-content view and Samsung HLS transport view from the **same actual** 9186 M3U, verify each HTTPS file, then check existing plugin configuration (which URL each uses) before real Chrome Lampa menu, groups and video/audio test. Do not silently assume all plugins point at one filename.
 - Gate: Chrome through actual Lampac NG/Lampa/Caddy/StreamGate/HLS/relay -> Samsung and Android -> remove all previous SuperTV and UA/RU projects and tasks as operator approved -> final README and one rollback. No new mass URL scans.
+## Confirmed live publication and immediate Chrome gate — 1 Dec 2026
+
+**LIVE confirmed by operator:** StreamGate existing NSSM service `IPTV-StreamGate-Super` at 9186 now reports `status=ok`, `channels=1895`, `providers=2/2`, `sources=3244`. Existing Caddy localhost 9190 serves `super-primary.m3u` (1895) and `super-reserve.m3u` (1349).
+
+**Both real published HTTPS lists now confirmed successful (HTTP 200, 1895 EXTINF each):**
+- `https://lampa.v6.army/iptv/playlists/Supertelevidenie-219934d79859eb0723966291.m3u` — standard StreamGate HTTPS stream addresses.
+- `https://lampa.v6.army/iptv/playlists/Supertelevidenie-Samsung-HLS-v1.m3u` — the SAME catalog and metadata, using Samsung `.m3u8` aliases mapped through the existing Caddy to the SAME 9186.
+
+**Result shown:** `RESULT: COMMON_1895_CATALOG_PUBLISHED`. Previous failed `File.Replace` publication was superseded by successful publication of both real files; do not treat it as an ongoing blocker. Other older M3U files remain present until plugin references and playback have been confirmed.
+
+**Immediate one real-user step:** open the user's EXISTING Lampa IPTV+ in Chrome (no invented HTML, no new external playlist, no test webserver), refresh, enter `Супертелевидение`, verify categories, actual count, select `5 Канал HD UA`, check image and sound. The publication success does **NOT** yet prove the installed IPTV+ plugin points to these M3U files; if Chrome still shows 3263/3066, inspect/edit the existing plugin config, not the already validated StreamGate or M3U. After confirmed Chrome, check Samsung/Android same content; only then remove obsolete pilots, tasks, M3U and duplicate scripts. User accepts interruptions to former non-working IPTV but rejects endless alternative versions.
+
+**Hard rule:** one implementation in production, one rollback, no synthetic/offline catalog previews, no new trial catalogs/services, no re-search for installed ffprobe or re-scan of unchanged 3718 sources. Changes to common playlists must remain identical by channel metadata, except necessary HLS URL form.
 ## Security and boundaries
 
 No private M3U, upstream URLs, credentials, bearer tokens, private logs or inventory containing secrets are committed to the public repo. Working Lampac, UA IPTV, Caddy routes and other shared services remain unchanged until a controlled and approved cutover.
