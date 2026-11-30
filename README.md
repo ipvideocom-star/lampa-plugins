@@ -111,6 +111,32 @@ Treat existing tasks `EPG-UA-6h`, `RU-Health-6h`, `v2-Nightly`, two disabled `RU
 
 **No code from `C:\ReservLampac` as a permanent task path after cleanup.** No separate UA/OrgUI manager in the final system. If future playlist uploads arrive manually, handle as a new single candidate in the manager and replace once verified, not as another project.
 
+## Non-negotiable verified facts / no rediscovery checklist — 30 Nov 2026
+
+**Stop asking the operator to re-discover these paths or reinstall the programs.** Treat every observed server result below as established, until there is an actual conflicting observation.
+
+| Component | Confirmed fact | Verification |
+|---|---|---|
+| FFprobe | **INSTALLED** at `C:\IPTV-Manager\Tools\FFmpeg\bin\ffprobe.exe` | Operator's actual PowerShell output |
+| Secondary FFprobe | `C:\IPTV-Manager\Tools\IPTVChecker\ffprobe.exe` | Operator's actual PowerShell output |
+| Permanent StreamGate binary | `C:\IPTV-Manager\Tools\StreamGate-Pilot\streamgate.exe` | NSSM service registry `Application` |
+| Permanent StreamGate config | `C:\IPTV-Manager\Tools\StreamGate-Pilot\config.yaml` | NSSM service registry `AppParameters` |
+| Permanent NSSM service | `IPTV-StreamGate-Super` at 127.0.0.1:9186, legacy 3283 internal channels, status degraded | Health response |
+| New pilot StreamGate | 127.0.0.1:9187, status OK, 1895 channels, 2/2 providers | Health response |
+| Pilot M3U | `http://127.0.0.1:9187/playlist.m3u` returns HTTP 200, valid `#EXTM3U`, exactly **1895** `#EXTINF:` records, response **Byte[]** and 346851 decoded UTF-8 characters | Operator's PowerShell output |
+| New approved pilot baseline | 1895 unique channels / 1349 approved backup streams; scanned earlier (historical alive results, not a Samsung playback proof) | Prior checker results |
+| Named channel | `5 Канал HD UA` appears in the new M3U; **no confirmed successful video/audio test yet** | Operator's test |
+| HTTP source providers | 9191 temporary pilot; 9190 existing source server | Inventory listeners |
+| HTTPS | existing `lampa.v6.army` / Caddy routes target 9186 | Caddy lines supplied by operator |
+| Disk inventory | `C:\IPTV-Manager\data\audit\latest-inventory.json`; 106.13 GiB free | Actual report |
+| GitHub | Existing repo `ipvideocom-star/lampa-plugins`, this branch is staging only | Repo context |
+
+**PowerShell diagnostic failure provenance:** previous `TEST_CHANNEL_NOT_FOUND` and `CHANNELS_FOUND: 0` were from parsing a Byte[] HTTP response incorrectly. A later `InvalidOperation: Expression after & ...` was from the assistant not passing a valid executable path into its background job. **These results do not establish that channel playback failed.** Never use these failed attempts as evidence the catalog is broken. Avoid ephemeral `$p` and `$c` variables across different PowerShell commands; use the absolute FFprobe path in every self-contained probe call. Never re-run installed-tool discovery.
+
+**Unfinished work actually requested:** inventory the **content** of the 1895-channel M3U: precise group counts, no-group entries, duplicate names/tvg-ids, real UA and other allowed channels, EPG ID coverage and stream source mapping. The prior inventory was of DISK FOLDERS, not this channel audit. Reuse the already-served single M3U on 9187 for a **local metadata-only audit**—no redownloading #8/#14, no re-scanning 3718 upstream streams, no dumping token-bearing URLs into public logs/repo. Then get real Samsung picture/audio, finally cut over and clean.
+
+**Governance:** deliver one complete self-contained command at a time if a server action is unavoidable; no more serial "find ffprobe" troubleshooting loops, no more new pilot names/branches/files without need. Preserve security: URLs and tokenized endpoints never pasted in public GitHub artifacts.
+
 ## Security and boundaries
 
 No private M3U, upstream URLs, credentials, bearer tokens, private logs or inventory containing secrets are committed to the public repo. Working Lampac, UA IPTV, Caddy routes and other shared services remain unchanged until a controlled and approved cutover.
