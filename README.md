@@ -176,6 +176,15 @@ Any previous suggestion of a self-contained `SuperTV-1895-Chrome-Review.html` is
 
 **Next minimum action before cutover:** examine only the existing Caddy playlist/9190 handler and active/pilot YAML provider settings **without printing private URLs**, then perform ONE backed-up controlled migration of the existing 9186 to the 1895-channel data. Do not create a new host, production service, relay, application or pilot. Keep one rollback for a failed browser test. The operator explicitly accepts that old TV can be temporarily interrupted while correcting it.
 
+## Actual operational state / one unified IPTV catalog (1 Dec 2026)
+
+- **Confirmed production cutover success:** existing NSSM service `IPTV-StreamGate-Super` at `127.0.0.1:9186` now serves 1895 channels, 3244 sources, 2/2 healthy providers, status OK. Prior README mentions of 3283 at port 9186 are historical only.
+- Existing Caddy localhost `9190` successfully serves `/super-primary.m3u` (1895 lines) and `/super-reserve.m3u` (1349 lines), both HTTP 200. Caddy config validated/reloaded successfully. HTTPS domain `lampa.v6.army` existing `/stream/*` and `/resource/*` routes reach production 9186.
+- **One content catalog for every client and IPTV plugin**, including Chrome, Samsung Tizen and Android: identical IDs, names, groups, EPG and sources. Chrome is the *first real-world test device*, not a separate playlist/project. Transport URL differences for Samsung HLS aliases are permitted, but must use the same catalog and reach 9186, including `/resource` segments.
+- The former `9187` pilot and `9191` provider are temporary and will be removed after verified acceptance; DO NOT add a new permanent service, web host, playlist branch or offline HTML.
+- **Publication NOT DONE:** earlier command attempted to replace public `Supertelevidenie-219934d79859eb0723966291.m3u` via `[IO.File]::Replace($tmp,$dest,$null)`; PowerShell/.NET threw a path-empty exception. Handler should have restored prior destination from backup, but restoration has not yet been verified. **Do not claim published 1895 yet.** Avoid null backup argument on File.Replace.
+- Next operation must publish canonical 1895-content view and Samsung HLS transport view from the **same actual** 9186 M3U, verify each HTTPS file, then check existing plugin configuration (which URL each uses) before real Chrome Lampa menu, groups and video/audio test. Do not silently assume all plugins point at one filename.
+- Gate: Chrome through actual Lampac NG/Lampa/Caddy/StreamGate/HLS/relay -> Samsung and Android -> remove all previous SuperTV and UA/RU projects and tasks as operator approved -> final README and one rollback. No new mass URL scans.
 ## Security and boundaries
 
 No private M3U, upstream URLs, credentials, bearer tokens, private logs or inventory containing secrets are committed to the public repo. Working Lampac, UA IPTV, Caddy routes and other shared services remain unchanged until a controlled and approved cutover.
