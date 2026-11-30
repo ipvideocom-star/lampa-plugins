@@ -198,6 +198,19 @@ Any previous suggestion of a self-contained `SuperTV-1895-Chrome-Review.html` is
 **Immediate one real-user step:** open the user's EXISTING Lampa IPTV+ in Chrome (no invented HTML, no new external playlist, no test webserver), refresh, enter `Супертелевидение`, verify categories, actual count, select `5 Канал HD UA`, check image and sound. The publication success does **NOT** yet prove the installed IPTV+ plugin points to these M3U files; if Chrome still shows 3263/3066, inspect/edit the existing plugin config, not the already validated StreamGate or M3U. After confirmed Chrome, check Samsung/Android same content; only then remove obsolete pilots, tasks, M3U and duplicate scripts. User accepts interruptions to former non-working IPTV but rejects endless alternative versions.
 
 **Hard rule:** one implementation in production, one rollback, no synthetic/offline catalog previews, no new trial catalogs/services, no re-search for installed ffprobe or re-scan of unchanged 3718 sources. Changes to common playlists must remain identical by channel metadata, except necessary HLS URL form.
+## Actual Chrome Network diagnosis — 1 December 2026: repair live plugin then remove obsolete artifacts
+
+Operator-provided Chrome screenshot showed IPTV+ still had **3066** channels, while production StreamGate and both public HTTPS playlists already have 1895. Chrome Network captured actual `GET https://lampa.v6.army/iptv/playlists/Supertelevidenie-Default-v3_4-2998.m3u?...` HTTP 200. This is an OLD playlist and proves the installed IPTV plugin is not yet referencing the current canonical published M3U.
+
+One exact read-only search on user's server found that literal reference in:
+- `C:\IPTV-Manager\public\playlists\Supertelevidenie-AllDevices-v3_4-2998.js` at line 2166 (candidate LIVE plugin asset; inspect/edit SAME file, do not create a new competing plugin).
+- `C:\IPTV-Manager\Tools\CheckerBridge\SuperTV-CheckerBridge-v0.1.ps1`, `SuperTV-FullScan-v0.1.ps1`, `Tools\SuperTV\SuperTV-Workflow-v0.1.ps1`, and two older `Tools\SuperTV-Release-v3_7` restore scripts — **legacy code references** not evidence of active runtime. Evaluate for cleanup after cutover.
+- `C:\ReservLampac\IPTVPlus\SuperTV-Plugin-Alpha-20261125-164432-365\HTTP-Verification.js` and `Supertelevidenie-AllDevices-v3_4-2998.js` — backup artifacts, not plugin production root.
+- `C:\Caddy\logs\lampac-access.json` — log only, never alter source code based on its content.
+
+**Do not misclassify the search results as multiple running plugins.** The working candidate in `public\playlists` must be updated to reference the **already published** canonical `Supertelevidenie-219934d79859eb0723966291.m3u` and existing Samsung HLS variant `Supertelevidenie-Samsung-HLS-v1.m3u`; keep SAME plugin URL/file while confirming Chrome. Verify browser source is current and count changes from 3066 to 1895. If it does not, investigate client cache or plugin wiring, not StreamGate or FFprobe.
+
+**Cleanup follows the first real Chrome acceptance, not prior:** one exact rollback of JS + two M3U + StreamGate/Caddy configs; stop only confirmed pilot 9187/9191; retire legacy checker/release scripts, deprecated public M3U files and old tasks only after checking references. The desired result is ONE plugin, ONE 1895 content catalog (with a Samsung transport alias variant), ONE StreamGate service 9186, ONE refresh manager job and ONE rollback, all through existing Lampac NG/Caddy infrastructure. No deletion by broad wildcard; report exact candidates and disk delta.
 ## Security and boundaries
 
 No private M3U, upstream URLs, credentials, bearer tokens, private logs or inventory containing secrets are committed to the public repo. Working Lampac, UA IPTV, Caddy routes and other shared services remain unchanged until a controlled and approved cutover.
