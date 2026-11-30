@@ -160,6 +160,22 @@ Treat existing tasks `EPG-UA-6h`, `RU-Health-6h`, `v2-Nightly`, two disabled `RU
 
 **Governance:** deliver one complete self-contained command at a time if a server action is unavoidable; no more serial "find ffprobe" troubleshooting loops, no more new pilot names/branches/files without need. Preserve security: URLs and tokenized endpoints never pasted in public GitHub artifacts.
 
+## Binding rule: real Lampac NG / Caddy / StreamGate / HLS / relay, never offline substitutions
+
+The user's explicit mandatory acceptance test is a **real browser session through the currently installed Lampac NG / Lampa player, existing Caddy host `lampa.v6.army`, and existing StreamGate/HLS/relay chain**. The browser must receive the current running catalog and real playable video/audio, not a separately generated offline HTML, mock catalog, exported CSV, synthetic M3U or one-off review page.
+
+Any previous suggestion of a self-contained `SuperTV-1895-Chrome-Review.html` is **REJECTED** as unsuitable for this test. Its metadata (counts) is a diagnostic snapshot only, never evidence that the live plugin/backend correctly lists groups or plays anything.
+
+**Mandatory gate order:**
+1. **Real Chrome + Lampac/Lampa:** with live published M3U via existing Caddy route, verify actual menu "Супертелевидение", channel categories / groups / names / duplicate handling / EPG, and playable image and sound for a small representative set, including `5 Канал HD UA`. Record real menu screenshots and selected channel outcomes.
+2. **Real Samsung** through the same production HTTPS routes (including HLS resources): check image/audio and category switching.
+3. **Finalize** single permanent StreamGate NSSM and source supply (no ephemeral pilot providers), then clean old catalogs/tasks and record disk savings.
+4. **Daily ingestion** only after functioning TV, with approved manual M3U uploads allowed if repeatable upstream links unavailable.
+
+**Known routing blocker:** existing `/stream/*`, `/resource/*` and `/iptv/samsung-hls/*` Caddy routes go to **old 9186**; new 1895-channel StreamGate is **pilot 9187**, whose `public_base_url=http://127.0.0.1:9187`. A `/resource/` URL from 9187 may not work when it is accidentally routed to 9186, because resource IDs are process-local. Browser must not be told that the new catalog is live via `lampa.v6.army` until the routing and public base URL have been deliberately aligned. Avoid setting `public_base_url` with a path prefix: upstream StreamGate's HLS rewriting overwrites the URL path with `/resource/{id}`, potentially routing to the wrong process.
+
+**Next minimum action before cutover:** examine only the existing Caddy playlist/9190 handler and active/pilot YAML provider settings **without printing private URLs**, then perform ONE backed-up controlled migration of the existing 9186 to the 1895-channel data. Do not create a new host, production service, relay, application or pilot. Keep one rollback for a failed browser test. The operator explicitly accepts that old TV can be temporarily interrupted while correcting it.
+
 ## Security and boundaries
 
 No private M3U, upstream URLs, credentials, bearer tokens, private logs or inventory containing secrets are committed to the public repo. Working Lampac, UA IPTV, Caddy routes and other shared services remain unchanged until a controlled and approved cutover.
