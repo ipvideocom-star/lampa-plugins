@@ -27,6 +27,34 @@ A bounded read-only inventory completed: C: **106.13 GiB free**, 7179 files samp
 
 Full inventory is stored **privately on the server**, not in GitHub: `C:\IPTV-Manager\data\audit\latest-inventory.json`. Review it before planning exact deletions. The permanent tool is [IPTVManager.ps1](tools/iptv-manager/IPTVManager.ps1); at present **only Inventory is implemented**, not cleanup, feed refresh or cutover.
 
+## Cleanup register — inventory received, 30 November 2026
+
+Source: the user's **local** `C:\IPTV-Manager\data\audit\latest-inventory.json` (not uploaded to public GitHub). Scan: 114 rows, 7179 files, no partial scans; C: total 222.70 GiB, free 106.13 GiB.
+
+**Do not sum nested category scans twice.** Top-level `C:\IPTV-Manager` scanned children: 526 MiB; `C:\ReservLampac` scanned children: 2.532 GiB. The 39 SuperTV staging child folders total 45.86 MiB **within** the IPTV Manager `data` entry.
+
+| Item / exact path | Approx. size | Classification / action |
+|---|---:|---|
+| `C:\IPTV-Manager\data\supertelevidenie\staging\SuperTV-NEW-LaunchPilot-20261128` | 1.49 MiB | KEEP UNTIL CUTOVER: currently supplying pilot 9187; do not remove now |
+| `C:\IPTV-Manager\data\supertelevidenie\staging\SuperTV-NEW-Approved-20261127` | 4.75 MiB | KEEP UNTIL SNAPSHOT VALIDATED: authoritative approved input/evidence |
+| `C:\IPTV-Manager\data\supertelevidenie\staging\CheckerBridge` | 4.20 MiB | MIGRATE/VERIFY: may contain reusable checker code; don't blindly erase |
+| The other 36 staging children (all `CatalogCleanup*`, `LanguageCleanup*`, `RUUA-Recheck*`, `StrictRUUA*`, `CatalogRecovery*`, `Release-v3_7*`, `NewSources-20261124`, `SuperTV-NEW-QuickPass-20261128`, `IPTVChecker-Pilot`) | 35.41 MiB | REMOVE AFTER CUTOVER **only if no live service/task references**; report is not proof of disuse |
+| `C:\IPTV-Manager\Tools` | 463.84 MiB | PROTECT active `Tools\StreamGate-Pilot\streamgate.exe`; identify component subdirectories before cleanup |
+| `C:\IPTV-Manager\Managed` and `public` | 0.53 MiB + 9.0 MiB | PROTECT until exact UA/Super client and Caddy references mapped |
+| `C:\IPTV-Manager\Managed-Cycle-v3`, `Managed-Cycle-v4` | 0.045 + 0.084 MiB | CANDIDATES only after task action reference inspection |
+| `C:\ReservLampac\LampacUpgrade` | 1533.9 MiB | SEPARATE Lampac rollback review; not an IPTV cleanup target |
+| `C:\ReservLampac\ChromeCDP-VideoDB-Auto` | 371.4 MiB | SEPARATE project review |
+| `C:\ReservLampac\IPTVPlus` | 273.7 MiB | PROTECT until IPTV+ and Samsung plugin dependencies checked |
+| `C:\ReservLampac\Debian-AI-PXE` | 211.3 MiB | SEPARATE PXE project review |
+| `C:\ReservLampac\IPTV-Manager`, `IPTV-Recovery-Checkpoints`, `IPTV-Cleanup-Archives` | 53.3 + 28.5 + 15.6 MiB | DEDUP BACKUPS after one verified emergency restore point |
+| `C:\Caddy\logs`, `C:\lampacNG-next\logs` | 12.9 + 8.9 MiB | Managed retention; do not remove active logs |
+
+**Services found active:** `IPTVManagerAPI` and `IPTV-StreamGate-Super`. **Tasks found Ready:** `IPTV-Manager-EPG-UA-6h` (KEEP separate UA EPG), `IPTV-Manager-RU-Health-6h` (investigate before decommission), `IPTV-Manager-v2-Nightly` (existing name **is not proof** that it runs the new GitHub v2 code). **Tasks Disabled:** `IPTV-Manager-RU-Discovery-Daily`, `IPTV-Manager-RU-UA`. Inspect task actions and arguments before deletion or replacing one with a new scheduler.
+
+**Listening ports at inventory time:** `9186` production, `9187` new pilot, `9190` existing source server, `9191` pilot source HTTP.sys and `9142` manager API. PID=4 is an HTTP.sys listener, not automatically evidence of a standalone process to kill. Stop/clean only with verified ownership and after migration.
+
+**One next operation:** collect the **actions** of the five listed Scheduled Tasks and the effective StreamGate provider configuration / Caddy 9190 mapping (redact URLs/tokens). This is a read-only reference check, not a new scan of channel URLs. Then perform one approved cutover and delete the old SuperTV material as part of the same change record. Update this README with actual freed bytes and retained final paths. No new pilots or one-off scanner scripts.
+
 ## Security and boundaries
 
 No private M3U, upstream URLs, credentials, bearer tokens, private logs or inventory containing secrets are committed to the public repo. Working Lampac, UA IPTV, Caddy routes and other shared services remain unchanged until a controlled and approved cutover.
