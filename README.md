@@ -99,6 +99,18 @@ Despite its `READ-ONLY` banner, the script writes its own reports/locks/history 
 
 **Decision:** retire the old 133-channel catalog/audit/shortlist workflow, *not* port it into the new manager, once its UA TVA hook has been safely separated. Keep the distinct UA playlist and EPG. Do not disable existing job yet on incomplete dependency evidence.
 
+## 30 November final simplification: **ONE SuperTV, UA included**
+
+Operator has now explicitly chosen to retire the separate IPTV Org/UI, standalone Ukrainian and older RU IPTV catalog projects **after** the new SuperTV is actually confirmed playable. The final project will use **one SuperTV catalog for all desired UA/RU/other approved-language channels**, one IPTV Manager, and one StreamGate. This replaces older sections suggesting long-term separate UA EPG/catalog retention; those sections describe the **transition safety**, not the target architecture.
+
+Priority order is now **1) actual TV picture/audio on Samsung; 2) switch the existing service; 3) remove obsolete services/tasks/paths/archives; 4) incremental scheduled updates and detailed EPG**. Do not spend time on a new monitoring subsystem or speculative DNS changes before actual playback.
+
+Uploaded source inspected: `Invoke-TVA-Refresh-Nightly-v1.ps1` is a 15-line **source-snapshot-only** PowerShell script. It imports `TVA-FeedProvider.psm1` from the same directory, calls `Sync-TVASources`, expects four source snapshots, warns if unavailable/stale over 48h, and prints explicitly `no publishing`. It does not publish the UA playlist itself. Its imported module is **not yet inspected**, so do not assert that the refresh has zero other filesystem side effects. Under the new single-SuperTV scope, retiring the old nightly wrapper also retires this optional source feed refresh unless separately repurposed; that is acceptable to the operator.
+
+Treat existing tasks `EPG-UA-6h`, `RU-Health-6h`, `v2-Nightly`, two disabled `RU-*` tasks as legacy retirement candidates, but **do not delete them before final successful Samsung cutover**. After cutover, disable first, verify, then delete task definitions and archive only the one confirmed rollback snapshot. Old scripts and test folders may be deleted only after confirming no remaining task/service refers to them.
+
+**No code from `C:\ReservLampac` as a permanent task path after cleanup.** No separate UA/OrgUI manager in the final system. If future playlist uploads arrive manually, handle as a new single candidate in the manager and replace once verified, not as another project.
+
 ## Security and boundaries
 
 No private M3U, upstream URLs, credentials, bearer tokens, private logs or inventory containing secrets are committed to the public repo. Working Lampac, UA IPTV, Caddy routes and other shared services remain unchanged until a controlled and approved cutover.
