@@ -69,6 +69,36 @@ The operator provided actual task action commands. All five tasks named `IPTV-Ma
 
 All current task actions were observed via read-only `Get-ScheduledTask`; **no tasks were disabled or deleted** by this GitHub documentation change. Next: inspect the real contents of `Invoke-IPTV-Manager-v2-Nightly-v1.ps1` (and its invoked scripts if necessary), then make one explicit controlled cutover/cleanup change. Never delete `C:\ReservLampac\IPTVPlus` while scheduled tasks still use it.
 
+## Hard operating policy — ONE ACTIVE / ONE ROLLBACK / ZERO EXPIRED (approved 30 Nov 2026)
+
+**No more accumulating trial versions.** Any IPTV change must finish its existing candidate or be rejected; no new `Pilot-vN`, `Final-fixed`, separate cron/Task Scheduler entry, new domain, extra Windows service, duplicate manager, or history folder as an attempt to work around an issue. One authoritative README and one state record.
+
+**Lifecycle (mandatory order):** `SOURCE -> VALIDATE -> CANDIDATE -> VERIFY -> CUTOVER -> CLEAN -> RECORD`. If validation or a short Samsung picture/sound test fails, fix the same candidate. Failed candidates are deleted after saving the minimum error log. Successful candidates replace the current state; prior production goes into exactly one emergency rollback set, not active duplicated directories. After confirmation, remove previous staging, obsolete program versions, duplicate task entries and unused reports, then update free-space figures and README. Never delete data by directory name alone; verify current references and backup integrity.
+
+**Final directory responsibility:**
+- `C:\IPTV-Manager`: **sole executable application root** for manager code, curated IPTV source state, provider files, bounded logs and scheduler entrypoint.
+- `C:\IPTV-Manager\data\supertv`: one catalog DB, approved source rules/IDs, current approved M3U and last-known-good; no unlimited run folders.
+- `C:\IPTV-Manager\data\audit`: one replaceable inventory report; no archives of inventories.
+- `C:\ReservLampac`: only inspected emergency backups of actively used modules, ideally one rollback per managed system. **No scheduled task may execute code from `C:\ReservLampac` in the final design**. Note: other projects' backups need separate consent and review.
+- `C:\IPTV-Manager\public\playlists` and `Managed`: preserve the separate Ukrainian IPTV and compatibility URLs until clients have switched. Do not indiscriminately erase shared files.
+- Single persistent StreamGate NSSM service `IPTV-StreamGate-Super` at 9186; no permanent 9187 pilot or 9191 PowerShell HTTP listener; keep existing host and HLS resource routes.
+
+**Retention:** one current approved source snapshot; one working rollback snapshot; 7 days compact health events / bounded log sizes (adjust after observing actual update cadence); one successful nightly summary overwritten, failures summarized without printing URLs or tokens. No unbounded dated directories or thousands of batch logs. Historical screenshots/reports can be removed after the migration acceptance report is signed off.
+
+**Approval gate:** before permanent publish or deletion, present a concise `KEEP / MIGRATE / REMOVE` list with exact paths and current references. Stage one verified rollback and calculate pre/post hashes. Any changed scheduling, service flags, Caddy paths or dynamic source refresh must be tested and recorded. Disabling a legacy job must not silently discontinue a separate functioning UA EPG/TVA refresh.
+
+## Actual old nightly script — 320-line file reviewed
+
+Source uploaded by operator: `C:\ReservLampac\IPTVPlus\CatalogV2\Invoke-IPTV-Manager-v2-Nightly-v1.ps1`.
+
+This is **NOT** the new SuperTV 1895 refresh path. It validates a fixed **133-channel RU** baseline and hashes existing published `IPTV-RU-Pilot-v1.m3u`, `IPTV-UA.m3u` and `IPTV-UA-RU-Pilot-v1.m3u`. It runs `Build-IPTV-Catalog-v2.ps1`, `Audit-IPTV-Catalog-v2-Candidates-v2.ps1`, and `Rank-IPTV-RU-Alternatives-v1.ps1`, produces fresh catalog/audit/shortlist directories, `Nightly\run-*.log`, summaries and rolling history. Network scans run nightly. `AutoPublish` is disabled and published playlists are guarded by hashes.
+
+Despite its `READ-ONLY` banner, the script writes its own reports/locks/history and **removes some prior generated run directories, logs and summaries** with `Remove-Item`; this is bounded to matching directories under its working root, not a universal safe cleaner.
+
+**Critical dependency:** BEFORE the old `IPTV-Manager-v2-Nightly` Task Scheduler job is disabled, detached or deleted, preserve/inspect its optional child process `C:\IPTV-Manager\Tools\UA-AutoCatalog\v3\Invoke-TVA-Refresh-Nightly-v1.ps1`. It runs under PowerShell 7 with a five-minute cap. Its actual effect is not inspected yet. A separate UA refresh may need its own existing managed job or the new common scheduler. Never terminate UA updates as an accidental effect of SuperTV cleanup.
+
+**Decision:** retire the old 133-channel catalog/audit/shortlist workflow, *not* port it into the new manager, once its UA TVA hook has been safely separated. Keep the distinct UA playlist and EPG. Do not disable existing job yet on incomplete dependency evidence.
+
 ## Security and boundaries
 
 No private M3U, upstream URLs, credentials, bearer tokens, private logs or inventory containing secrets are committed to the public repo. Working Lampac, UA IPTV, Caddy routes and other shared services remain unchanged until a controlled and approved cutover.
