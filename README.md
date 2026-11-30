@@ -2,6 +2,29 @@
 
 This repository maintains Lampa/Lampac integrations. The SuperTV migration is governed by a **single current plan**: [IPTV Manager v2 — Clean Rebuild](docs/IPTV-Manager-v2-CLEAN-REBUILD.md).
 
+## Exact execution order, verified status — Chrome FIRST
+
+The operator's approved gate order is **Chrome metadata + Chrome playback -> Samsung playback -> cutover -> cleanup -> daily automation**. Never skip Chrome in order to go straight from FFprobe to Samsung.
+
+**Source chain:** user-supplied community_content #8 and #14 dated 27 Nov 2026 -> 3718 source entries scanned previously -> 2036 candidate IDs -> 1895 unique IDs with >=1 historical Alive -> 1349 with an historical Alive backup -> one approved LaunchPilot metadata snapshot (not other legacy SuperTV catalogs). 141 with no Alive excluded.
+
+**Step 1 / Chrome, content inventory (available now):**
+- A self-contained browser review HTML is generated from existing `SuperTV-NEW-LaunchPilot-1895-20261128.zip` -> `Catalog-Metadata-NO-URL.csv`. It includes all **1895** catalog rows, no stream URLs or tokens, with search, exact group counts, source origin (#8/#14), backup status, source EPG-ID and manual review flags.
+- Confirmed metadata groups: Кинозалы 627; Спорт 240; Познавательные 219; Взрослые 195; Детские 152; Общие 134; Музыка 124; Українські 91; Развлекательные 58; Новостные 29; Беларускія 16; Религиозные 10 = 1895.
+- 1349 with a backup; 1595 original EPG IDs and logos; 137 group-review flags; all 1895 language statuses UNVERIFIED in this snapshot. Zero duplicate exact normalized channel names and unique Super IDs (not a verdict on semantic duplicates).
+- The self-contained HTML file is a **historical metadata snapshot**; it does not query the actual server automatically. The running StreamGate on 9187 was independently verified to return 1895 EXTINF via HTTP 200.
+- Do not mistake Chrome displaying an M3U as a black video player for a failed stream. Chrome does not natively decode arbitrary HLS by opening its M3U URL. Catalog API JSON is `http://127.0.0.1:9187/api/v1/channels` (contains metadata, no stream tokens) when Chrome runs *on the server*.
+
+**Step 2 / Chrome, actual live playback (NOT DONE):**
+- Chrome requires an HLS player (e.g. hls.js) and a same-origin HTTP(S) route for both StreamGate's `/stream/{id}` and opaque `/resource/{id}` segments, with non-mixed-content URLs. The current pilot uses `public_base_url=http://127.0.0.1:9187` and the existing Caddy `/stream/*`, `/resource/*` routes are for **old** 9186, so opening the M3U in Chrome cannot count as the HLS test.
+- Implement a controlled browser playback check on the current existing host, verifying sample channels' picture and sound and both source selection/failover; do not create a new permanent host/service or delete any production path to make it work. Keep explicit separation between browser catalog review and browser live playback.
+
+**Step 3 / Samsung (NOT DONE):** once Chrome has demonstrated video/audio, test a few category and UA channels on Tizen with existing Lampa / Samsung HLS alias; then promote to permanent single service and clean the old infrastructure only after validation.
+
+**Diagnostics already successful:** `5 Канал HD UA` selected from the 9187 playlist; real `ffprobe.exe` at `C:\IPTV-Manager\Tools\FFmpeg\bin\ffprobe.exe` with `-extension_picky 0` reported exit 0 and H.264 1920×1080 + AAC. That confirms a decodable media stream at that moment, NOT live playback in Chrome or Samsung. Never repeat finding FFprobe or repeat this already successful single-channel probe.
+
+**Do not skip any gate** and do not call a phase complete before verified evidence. On validation failure, fix the existing artifact, not a duplicate pilot.
+
 ## SuperTV: one outcome, not more experiments
 
 **Agreed outcome** (30 November 2026): one IPTV Manager under `C:\IPTV-Manager`, one NSSM StreamGate service on `127.0.0.1:9186`, one existing HTTPS host `lampa.v6.army`, one SuperTV catalog. Do **not** create another DNS name, permanent pilot instance, parallel managed playlist, one-off checker, or repeated full scan.
