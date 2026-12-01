@@ -12,7 +12,9 @@ param(
     [ValidateRange(1,500)][int]$Samples = 96,
     [ValidateRange(6,60)][int]$TimeoutSeconds = 20,
     [string]$Root = 'C:\IPTV-Manager',
-    [switch]$Notify
+    [switch]$Notify,
+    [string]$TelegramBotToken = '',
+    [string]$ChannelMessageLink = ''
 )
 Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
@@ -249,20 +251,27 @@ if ($Mode -eq 'TelegramSetup') {
             $oldAction.Arguments -notmatch 'IPTV-Manager-Watchdog[.]ps1') {
             throw 'TASK_ALREADY_NOTIFYING_OR_WRONG_TARGET'
         }
-        Write-Host 'TOKEN_INPUT: COPY_LAMPAC_BOTFATHER_TOKEN_TO_CLIPBOARD_NOW'
-        $deadline=[datetime]::UtcNow.AddMinutes(4)
-        do {
-            $candidate=''
-            try { $candidate=([string](Get-Clipboard -Raw -ErrorAction Stop)).Trim() }
-            catch { throw 'WINDOWS_CLIPBOARD_NOT_ACCESSIBLE' }
-            if ($candidate -match '^\d+:[A-Za-z0-9_-]{30,}$') {
-                $token=$candidate
-                break
-            }
-            Start-Sleep -Milliseconds 650
-        } while ([datetime]::UtcNow -lt $deadline)
-        $candidate=$null
-        if (!$token) { throw 'NO_VALID_LAMPAC_BOT_TOKEN_IN_CLIPBOARD' }
+        if ($TelegramBotToken) {
+            $token=$TelegramBotToken.Trim()
+            Write-Host 'TOKEN_INPUT: COMMAND_PARAMETER'
+        } else {
+            Write-Host 'TOKEN_INPUT: COPY_LAMPAC_BOTFATHER_TOKEN_TO_CLIPBOARD_NOW'
+            $deadline=[datetime]::UtcNow.AddMinutes(4)
+            do {
+                $candidate=''
+                try { $candidate=([string](Get-Clipboard -Raw -ErrorAction Stop)).Trim() }
+                catch { throw 'WINDOWS_CLIPBOARD_NOT_ACCESSIBLE' }
+                if ($candidate -match '^\d+:[A-Za-z0-9_-]{30,}$') {
+                    $token=$candidate
+                    break
+                }
+                Start-Sleep -Milliseconds 650
+            } while ([datetime]::UtcNow -lt $deadline)
+            $candidate=$null
+        }
+        if ($token -notmatch '^\d+:[A-Za-z0-9_-]{30,}$') {
+            throw 'INVALID_LAMPAC_BOT_TOKEN'
+        }
         try { Set-Clipboard -Value '' -ErrorAction Stop }
         catch { Write-Host 'WARNING_CLEAR_CLIPBOARD_MANUALLY' }
         $api='https://api.telegram.org/bot'+$token
@@ -276,22 +285,29 @@ if ($Mode -eq 'TelegramSetup') {
 
         # Private channel identification via the post's copied link.
         # This needs no updates, webhook changes, or exact channel-title match.
-        Write-Host 'CHANNEL_LINK_INPUT: COPY_LINK_TO_YOUR_MESSAGE_IN_LAMPAC_CHANNEL_NOW'
         $chatId=$null
-        $deadline=[datetime]::UtcNow.AddMinutes(4)
-        do {
-            $linkText=''
-            try { $linkText=([string](Get-Clipboard -Raw -ErrorAction Stop)).Trim() }
-            catch { throw 'WINDOWS_CLIPBOARD_NOT_ACCESSIBLE' }
-            if ($linkText -match '(?i)^(?:https?://)?(?:t[.]me|telegram[.]me)/c/([1-9][0-9]{5,15})/([0-9]+)(?:[?/#].*)?$') {
-                $chatId='-100'+$Matches[1]
-                break
-            }
-            Start-Sleep -Milliseconds 650
-        } while ([datetime]::UtcNow -lt $deadline)
+        if ($ChannelMessageLink) {
+            $linkText=$ChannelMessageLink.Trim()
+            Write-Host 'CHANNEL_LINK_INPUT: COMMAND_PARAMETER'
+        } else {
+            Write-Host 'CHANNEL_LINK_INPUT: COPY_LINK_TO_YOUR_MESSAGE_IN_LAMPAC_CHANNEL_NOW'
+            $deadline=[datetime]::UtcNow.AddMinutes(4)
+            do {
+                $linkText=''
+                try { $linkText=([string](Get-Clipboard -Raw -ErrorAction Stop)).Trim() }
+                catch { throw 'WINDOWS_CLIPBOARD_NOT_ACCESSIBLE' }
+                if ($linkText -match '(?i)^(?:https?://)?(?:t[.]me|telegram[.]me)/c/([1-9][0-9]{5,15})/([0-9]+)(?:[?/#].*)?$') {
+                    break
+                }
+                Start-Sleep -Milliseconds 650
+            } while ([datetime]::UtcNow -lt $deadline)
+            try { Set-Clipboard -Value '' -ErrorAction Stop } catch {}
+        }
+        if ($linkText -notmatch '(?i)^(?:https?://)?(?:t[.]me|telegram[.]me)/c/([1-9][0-9]{5,15})/([0-9]+)(?:[?/#].*)?$') {
+            throw 'INVALID_PRIVATE_CHANNEL_MESSAGE_LINK'
+        }
+        $chatId='-100'+$Matches[1]
         $linkText=$null
-        if (!$chatId) { throw 'CHANNEL_MESSAGE_LINK_NOT_COPIED' }
-        try { Set-Clipboard -Value '' -ErrorAction Stop } catch {}
         try {
             $chat=Invoke-RestMethod -Uri ($api+'/getChat?chat_id='+$chatId) -TimeoutSec 20 -ErrorAction Stop
             if (!$chat.ok -or $chat.result.type -ne 'channel' -or
