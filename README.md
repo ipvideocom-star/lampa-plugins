@@ -120,3 +120,14 @@ On **1 Dec 2026** the GitHub draft single-file script Tools/IPTV-Manager-Watchdo
 Nightly notification content: current dynamic catalog/groups; probes passed/inconclusive; count of Samsung HLS manifests accessible; StreamGate; repeat-failure count; notable repeatedly failing names and a direct "Action needed / No action needed". One message once per local date after run, no per-channel spam. Telegram delivery failure is recorded as a safe generic local status and won't disable video monitoring. `-Mode TelegramTest` is a user-initiated one-off test without modifying nightly dedup status; it never creates a scheduled task.
 
 **Next operational step:** on server stage download the exact GitHub commit to temporary .ps1, SelfTest it, TelegramTest using existing local secure config, then atomically replace *same* installed Watchdog path, changing only existing task's arguments to append -Notify. One rollback for old script, no second task or service. If existing Sun House Telegram config is missing, stop and coordinate secure setup — do not invent token/chat, send to private group unasked, or write secrets in repo.
+
+## 11. Telegram confirmed; 2 Dec nightly run; cleanup next
+
+Operator executed deployed single-file Watchdog Telegram upgrade with outputs:
+- SELFTEST_PASS_NO_WRITES; main + Samsung metadata match, dynamic catalog 1895 channels, 12 groups, fingerprint FF2C2686E0CBD949.
+- TELEGRAM: DELIVERED; TELEGRAM_TEST_MESSAGE_SENT; NIGHTLY_TELEGRAM_ENABLED.
+- Existing IPTV-Manager-Watchdog task Ready; **NextRunTime: 02.12.2026 03:30:30 server-local time**. The reported LastRunTime=30.11.1999 00:00 is the Scheduler's unrun sentinel; this task has not yet completed a scheduled run. Manual Run passed previously: 11 AV_PACKETS_OK, 1 PROBE_EXCEPTION of 12, six Samsung HLS manifest requests; detailed individual HLS status not yet seen.
+- One Telegram summary only after the nightly Run, with date dedup; no per-channel alerts; message distinguishes failures requiring action from single intermittent failures.
+- No automatic upstream substitution, catalog publication or restart.
+
+Immediate practical next step: inspect just the single failed video entry from C:\IPTV-Manager\data\watchdog\latest.json (Name, Group, Id, Status; not private URL), and enumerate C:\IPTV-Manager\public\playlists M3U/JS assets with current canonical and active JS identified. Clean stale files by exact names after confirming live JS references; NEVER delete live plugin, public main M3U or Samsung M3U. After public cleanup, inspect old pilots 9187/9191 and only stop confirmed pilot processes; then remove old tool/staging/backup files; verify obsolete M3U URLs now 404. Avoid another broad server-wide scan.
