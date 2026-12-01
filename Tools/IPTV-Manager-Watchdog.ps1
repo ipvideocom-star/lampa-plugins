@@ -8,10 +8,11 @@ No publishing, no channel replacement, no service/task changes and no URL loggin
 #>
 [CmdletBinding()]
 param(
-    [ValidateSet('SelfTest','Run')][string]$Mode = 'SelfTest',
+    [ValidateSet('SelfTest','Run','TelegramTest')][string]$Mode = 'SelfTest',
     [ValidateRange(1,500)][int]$Samples = 96,
     [ValidateRange(6,60)][int]$TimeoutSeconds = 20,
-    [string]$Root = 'C:\IPTV-Manager'
+    [string]$Root = 'C:\IPTV-Manager',
+    [switch]$Notify
 )
 Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
@@ -144,6 +145,53 @@ function Probe-Samsung([object]$e,[int]$timeout) {
     return [pscustomobject]@{Id=$e.Id;Name=$e.Name;Status=$status}
 }
 
+
+# Reuse the existing Sun House Telegram private chat; no tokens in GitHub
+# or in IPTV Manager source/config. Machine-DPAPI protects the existing bot token.
+# Read-only access to Sun House's configuration; no changes to that service.
+function Send-TelegramMessage([string]$text) {
+    $cfgPath=Join-Path $env:ProgramData 'SunHouseGridMonitor\telegram.json'
+    if (!(Test-Path -LiteralPath $cfgPath -PathType Leaf)) {
+        Write-Host 'TELEGRAM: EXISTING_CONFIG_MISSING'
+        return $false
+    }
+    $token=$null
+    $plainBytes=$null
+    try {
+        $cfg=Get-Content -LiteralPath $cfgPath -Raw -Encoding UTF8 | ConvertFrom-Json
+        if (!$cfg.TokenProtected -or !$cfg.ChatId) {
+            Write-Host 'TELEGRAM: CONFIG_INCOMPLETE'
+            return $false
+        }
+        Add-Type -AssemblyName System.Security
+        $plainBytes=[Security.Cryptography.ProtectedData]::Unprotect(
+            [Convert]::FromBase64String([string]$cfg.TokenProtected),
+            $null,
+            [Security.Cryptography.DataProtectionScope]::LocalMachine
+        )
+        $token=[Text.Encoding]::UTF8.GetString($plainBytes)
+        $body=@{
+            chat_id=[string]$cfg.ChatId
+            text=$text
+            disable_web_page_preview=$true
+        } | ConvertTo-Json -Compress
+        $response=Invoke-RestMethod -Uri ('https://api.telegram.org/bot' + $token + '/sendMessage') -Method POST -ContentType 'application/json; charset=utf-8' -Body ([Text.Encoding]::UTF8.GetBytes($body)) -TimeoutSec 25 -ErrorAction Stop
+        if ($response.ok -eq $true) {
+            Write-Host 'TELEGRAM: DELIVERED'
+            return $true
+        }
+        Write-Host 'TELEGRAM: NOT_CONFIRMED'
+        return $false
+    } catch {
+        # Never print exception text: it can include a private bot token.
+        Write-Host 'TELEGRAM: SEND_FAILED'
+        return $false
+    } finally {
+        if ($null -ne $plainBytes) {[Array]::Clear($plainBytes,0,$plainBytes.Length)}
+        Remove-Variable token,plainBytes -ErrorAction SilentlyContinue
+    }
+}
+
 Write-Host '=== IPTV MANAGER WATCHDOG: CURRENT LIVE CATALOG ==='
 $main=@(Read-Catalog $mainPath 'MAIN')
 $tv=@(Read-Catalog $tvPath 'SAMSUNG')
@@ -171,6 +219,15 @@ if ($Mode -eq 'SelfTest') {
     Write-Host 'RESULT: SELFTEST_PASS_NO_WRITES'
     return
 }
+if ($Mode -eq 'TelegramTest') {
+    $msg=("IPTV Manager: тест Telegram-уведомлений." + [Environment]::NewLine +
+          "Каталог: $($main.Count) каналов / $($groups.Count) групп." + [Environment]::NewLine +
+          "Ночные отчёты будут отправляться после проверки. Это одноразовый тест.")
+    if (!(Send-TelegramMessage $msg)) { throw 'TELEGRAM_TEST_FAILED_NO_SCHEDULE_CHANGE' }
+    Write-Host 'RESULT: TELEGRAM_TEST_MESSAGE_SENT'
+    return
+}
+
 
 New-Item -ItemType Directory -Path $stateDir -Force | Out-Null
 $mutex=[Threading.Mutex]::new($false,'Local\IPTVManagerWatchdog')
@@ -228,7 +285,7 @@ try {
     foreach ($c in $selection) {
         $r=Probe-Video $c $TimeoutSeconds
         $checks.Add($r)
-        $bad=$r.Status -in @('TIMEOUT','FFPROBE_ERROR','NO_VIDEO','PROBE_EXCEPTION','PROCESS_START_FAILED')
+        $bad=$r.Status -in @('TIMEOUT','FFPROBE_ERROR','NO_VIDEO','VIDEO_NO_AUDIO_TRACK','PROBE_EXCEPTION','PROCESS_START_FAILED')
         $history=if ($state.History.ContainsKey($c.Id)) {$state.History[$c.Id]} else {@{Failures=0}}
         if ($bad) {$history.Failures=[int]$history.Failures+1} else {$history.Failures=0}
         $history.LastStatus=$r.Status
@@ -265,6 +322,48 @@ try {
     foreach ($k in @($counts.Keys | Sort-Object)) {Write-Host ($k+': '+$counts[$k])}
     Write-Host ('ISSUES: '+$issues.Count+'; REPEATED_FAILURES: '+$repeatFailed.Count)
     Write-Host ('REPORT: '+$reportPath)
+
+    # One summary per local server date. Manual regular Run is quiet.
+    if ($Notify) {
+        $today=[datetime]::Now.ToString('yyyy-MM-dd')
+        $alreadySent=$state.ContainsKey('LastTelegramDate') -and $state.LastTelegramDate -eq $today
+        if ($alreadySent) {
+            Write-Host 'TELEGRAM: ALREADY_SENT_TODAY'
+        } else {
+            $successes=@($checks | Where-Object {$_.Status -eq 'AV_PACKETS_OK'}).Count
+            $hlsOk=@($hls | Where-Object {$_.Status -eq 'HLS_MANIFEST_OK'}).Count
+            $notConfirmed=$checks.Count-$successes
+            $needsAction=($issues.Count -gt 0 -or $repeatFailed.Count -gt 0)
+            $action=if ($needsAction) {
+                'Действие: требуется разбор повторных отказов или изменения каталога.'
+            } else {
+                'Действие: не требуется. Единичные ошибки автоматически перепроверяются.'
+            }
+            $problemNames=@($checks | Where-Object {
+                $repeatFailed.Contains([string]$_.Id)
+            } | Select-Object -First 4 -ExpandProperty Name)
+            $details=if ($problemNames.Count -gt 0) {
+                "Повторные проблемы: " + ($problemNames -join ', ')
+            } else { '' }
+            $message=@(
+                ('Супертелевидение - ночной отчёт ' + $today)
+                ('Каталог: '+$main.Count+' каналов / '+$groups.Count+' групп')
+                ('Проверено: '+$checks.Count)
+                ('Видео и аудио подтверждены: '+$successes)
+                ('Без полного подтверждения: '+$notConfirmed)
+                ('Samsung HLS-манифест: '+$hlsOk+'/'+$hls.Count)
+                ('StreamGate: '+$sgStatus)
+                ('Системные проблемы: '+$issues.Count)
+                ('Повторные отказы: '+$repeatFailed.Count)
+                $details
+                $action
+            ) | Where-Object {$_}
+            if (Send-TelegramMessage ($message -join [Environment]::NewLine)) {
+                $state.LastTelegramDate=$today
+                Save-Json $statePath $state
+            }
+        }
+    }
     Write-Host 'RESULT: LIVE_WATCHDOG_RUN_COMPLETE'
 } finally {
     if ($locked) {$mutex.ReleaseMutex()}
