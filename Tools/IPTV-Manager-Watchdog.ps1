@@ -146,11 +146,11 @@ function Probe-Samsung([object]$e,[int]$timeout) {
 }
 
 
-# Reuse the existing Sun House Telegram private chat; no tokens in GitHub
-# or in IPTV Manager source/config. Machine-DPAPI protects the existing bot token.
-# Read-only access to Sun House's configuration; no changes to that service.
+# Use an IPTV-only Telegram bot and channel; no tokens in GitHub
+# or in IPTV Manager source code. Machine-DPAPI protects the dedicated token.
+# Never read Sun House/inverter bot credentials; use dedicated ProgramData IPTV-Manager configuration only.
 function Send-TelegramMessage([string]$text) {
-    $cfgPath=Join-Path $env:ProgramData 'SunHouseGridMonitor\telegram.json'
+    $cfgPath=Join-Path $env:ProgramData 'IPTV-Manager\telegram.json'
     if (!(Test-Path -LiteralPath $cfgPath -PathType Leaf)) {
         Write-Host 'TELEGRAM: EXISTING_CONFIG_MISSING'
         return $false
