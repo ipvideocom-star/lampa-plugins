@@ -271,29 +271,41 @@ if ($Mode -eq 'TelegramSetup') {
             if (!$me.ok -or $me.result.username -ine 'LampacNG_Monitor_bot') {
                 throw 'INCORRECT_BOT_USERNAME'
             }
-            Write-Host 'BOT_VERIFIED: @LampacNG_Monitor_bot'
-            $updates=Invoke-RestMethod -Uri ($api+'/getUpdates?limit=100&timeout=0') -TimeoutSec 20 -ErrorAction Stop
-        } catch { throw 'BOT_VERIFICATION_OR_UPDATES_FAILED' }
-        $channels=@{}
-        foreach ($u in @($updates.result)) {
-            foreach ($field in @('channel_post','my_chat_member','edited_channel_post')) {
-                $event=$u.$field
-                if ($null -ne $event -and $null -ne $event.chat -and
-                    $event.chat.type -eq 'channel' -and
-                    $event.chat.title -eq 'Lampac — Мониторинг') {
-                    $channels[[string]$event.chat.id]=$true
-                }
+        } catch { throw 'BOT_VERIFICATION_FAILED' }
+        Write-Host 'BOT_VERIFIED: @LampacNG_Monitor_bot'
+
+        # Private channel identification via the post's copied link.
+        # This needs no updates, webhook changes, or exact channel-title match.
+        Write-Host 'CHANNEL_LINK_INPUT: COPY_LINK_TO_YOUR_MESSAGE_IN_LAMPAC_CHANNEL_NOW'
+        $chatId=$null
+        $deadline=[datetime]::UtcNow.AddMinutes(4)
+        do {
+            $linkText=''
+            try { $linkText=([string](Get-Clipboard -Raw -ErrorAction Stop)).Trim() }
+            catch { throw 'WINDOWS_CLIPBOARD_NOT_ACCESSIBLE' }
+            if ($linkText -match '(?i)^(?:https?://)?(?:t[.]me|telegram[.]me)/c/([1-9][0-9]{5,15})/([0-9]+)(?:[?/#].*)?$') {
+                $chatId='-100'+$Matches[1]
+                break
             }
-        }
-        if ($channels.Count -ne 1) { throw 'POST_MESSAGE_TO_LAMPAC_CHANNEL_THEN_RETRY' }
-        $chatId=@($channels.Keys)[0]
+            Start-Sleep -Milliseconds 650
+        } while ([datetime]::UtcNow -lt $deadline)
+        $linkText=$null
+        if (!$chatId) { throw 'CHANNEL_MESSAGE_LINK_NOT_COPIED' }
+        try { Set-Clipboard -Value '' -ErrorAction Stop } catch {}
         try {
+            $chat=Invoke-RestMethod -Uri ($api+'/getChat?chat_id='+$chatId) -TimeoutSec 20 -ErrorAction Stop
+            if (!$chat.ok -or $chat.result.type -ne 'channel' -or
+                [string]$chat.result.title -notmatch '(?i)lampac|лампак') {
+                throw 'NOT_THE_LAMPAC_CHANNEL'
+            }
             $member=Invoke-RestMethod -Uri ($api+'/getChatMember?chat_id='+$chatId+'&user_id='+[string]$me.result.id) -TimeoutSec 20 -ErrorAction Stop
             if (!$member.ok -or $member.result.status -notin @('administrator','creator') -or
                 ($member.result.status -eq 'administrator' -and $member.result.can_post_messages -ne $true)) {
                 throw 'BOT_MISSING_POST_PERMISSION'
             }
-        } catch { throw 'LAMPAC_BOT_NEEDS_POST_PERMISSION' }
+        } catch {
+            throw 'CHANNEL_OR_BOT_ADMIN_VERIFICATION_FAILED'
+        }
         Write-Host 'PRIVATE_CHANNEL: VERIFIED'
         Add-Type -AssemblyName System.Security
         $plain=[Text.Encoding]::UTF8.GetBytes($token)
