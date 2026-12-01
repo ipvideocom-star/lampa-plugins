@@ -74,6 +74,21 @@ SAMSUNG_REFERENCE: True
 
 После этого Samsung, очистка, закрытие рабочей ветки/PR и сохранение окончательного состояния в `main`.
 
+## 8. Dynamic baseline and legacy scheduler cleanup — 1 December 2026
+
+Operator explicitly rejects any hardcoded channel-count guards or legacy fallback. The **currently published IPTV+ canonical M3U** is the sole active catalog baseline, with its matching Samsung HLS representation. Parse live IDs, names, group metadata and URLs from it on every run; compare with a stored last-known-good *fingerprint/approved generation*, detect unexplained massive losses or changes, but **never require exactly 1895/3066/3283**. The current 1895 is an accepted inventory observation only, not a permanent guard. Prioritize HD/4K, failed streams and rotating coverage, probe actual video/audio using the already installed `C:\IPTV-Manager\Tools\FFmpeg\bin\ffprobe.exe`, HLS manifest/media on Samsung. Distinguish HTTP transport from actual decodable media. Recheck transient failures before alert. Do not replace live sources without explicit approval; historical streams are suggestion candidates, not blind automatic fallback or authority. Do not log token-bearing URLs or reveal private M3Us.
+
+**Operator's exact task output:**
+- Ready: `IPTV-Manager-EPG-UA-6h` -> `C:\ReservLampac\IPTV-TaskDiagnostics\Invoke-IPTVTaskDiagnostic.ps1 -Key EPG-UA`.
+- Ready: `IPTV-Manager-RU-Health-6h` -> same old diagnostics `-Key RU-Health`. Candidate to **disable** immediately.
+- Ready: `IPTV-Manager-v2-Nightly` -> `C:\ReservLampac\IPTVPlus\CatalogV2\Invoke-IPTV-Manager-v2-Nightly-v1.ps1`. Candidate to **disable** immediately.
+- Disabled: `IPTV-Manager-RU-Discovery-Daily` -> `RU-Monitor`; `IPTV-Manager-RU-UA` -> `Managed`. Remove after checking dependent references.
+- Ready: `Lampac-Chromium-Watchdog` -> `C:\ReservLampac\LampacWatchdog\Watchdog.ps1` — **NOT an IPTV task; retain**.
+
+The read-only server search `*Watchdog*.ps1` under `C:\IPTV-Manager\Tools`, `C:\IPTV-Manager\data\watchdog`, `C:\ReservLampac\IPTVPlus` returned **no IPTV Watchdog file**. A Library artifact `IPTV-Manager-Watchdog-v0.2.0-CANDIDATE.ps1` exists but is **not deployed or scheduled** and embeds 3066, 3283, 158 baseline values. Reuse its tested concepts, but do not install it unchanged or create multiple parallel Watchdogs.
+
+**Cleanup order:** disable RU-Health + v2-Nightly (without deleting scripts yet); keep UA EPG until proving no live IPTV references; establish **one** dynamic monitor under current `C:\IPTV-Manager` and one scheduled task after actual test; delete defunct IPTV tasks and obsolete files by exact path only after checking dependencies and keeping one rollback. No generic recursive deletion; no new permanent pilot.
+
 ## 7. Приёмка и постоянный контроль — 1 декабря 2026
 
 **Принято пользователем:** одна основная сборка 1895 каналов, те же 12 групп и точные количества на Chrome и Samsung; белорусские каналы реально воспроизводятся. Это НЕ доказывает работоспособность всех 1895 источников.
