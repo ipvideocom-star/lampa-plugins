@@ -220,7 +220,7 @@ if ($Mode -eq 'SelfTest') {
     return
 }
 
-# One-time setup for the SAME Watchdog. Token is taken from the Windows clipboard,
+# One-time setup for the SAME Watchdog. Token is awaited from the Windows clipboard AFTER launching,
 # never Read-Host, terminal history, command arguments, repository or reports.
 if ($Mode -eq 'TelegramSetup') {
     $stage = [IO.Path]::GetFullPath([string]$PSCommandPath)
@@ -249,11 +249,20 @@ if ($Mode -eq 'TelegramSetup') {
             $oldAction.Arguments -notmatch 'IPTV-Manager-Watchdog[.]ps1') {
             throw 'TASK_ALREADY_NOTIFYING_OR_WRONG_TARGET'
         }
-        try { $token=([string](Get-Clipboard -Raw -ErrorAction Stop)).Trim() }
-        catch { throw 'WINDOWS_CLIPBOARD_NOT_ACCESSIBLE' }
-        if ($token -notmatch '^\d+:[A-Za-z0-9_-]{30,}$') {
-            throw 'COPY_BOTFATHER_TOKEN_TO_CLIPBOARD'
-        }
+        Write-Host 'TOKEN_INPUT: COPY_LAMPAC_BOTFATHER_TOKEN_TO_CLIPBOARD_NOW'
+        $deadline=[datetime]::UtcNow.AddMinutes(4)
+        do {
+            $candidate=''
+            try { $candidate=([string](Get-Clipboard -Raw -ErrorAction Stop)).Trim() }
+            catch { throw 'WINDOWS_CLIPBOARD_NOT_ACCESSIBLE' }
+            if ($candidate -match '^\d+:[A-Za-z0-9_-]{30,}$') {
+                $token=$candidate
+                break
+            }
+            Start-Sleep -Milliseconds 650
+        } while ([datetime]::UtcNow -lt $deadline)
+        $candidate=$null
+        if (!$token) { throw 'NO_VALID_LAMPAC_BOT_TOKEN_IN_CLIPBOARD' }
         try { Set-Clipboard -Value '' -ErrorAction Stop }
         catch { Write-Host 'WARNING_CLEAR_CLIPBOARD_MANUALLY' }
         $api='https://api.telegram.org/bot'+$token
