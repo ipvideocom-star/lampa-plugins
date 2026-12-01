@@ -8,7 +8,7 @@ No publishing, no channel replacement, no service/task changes and no URL loggin
 #>
 [CmdletBinding()]
 param(
-    [ValidateSet('SelfTest','Run','TelegramTest')][string]$Mode = 'SelfTest',
+    [ValidateSet('SelfTest','Run','TelegramTest','TelegramSetup')][string]$Mode = 'SelfTest',
     [ValidateRange(1,500)][int]$Samples = 96,
     [ValidateRange(6,60)][int]$TimeoutSeconds = 20,
     [string]$Root = 'C:\IPTV-Manager',
@@ -219,6 +219,125 @@ if ($Mode -eq 'SelfTest') {
     Write-Host 'RESULT: SELFTEST_PASS_NO_WRITES'
     return
 }
+
+# One-time setup for the SAME Watchdog. Token is taken from the Windows clipboard,
+# never Read-Host, terminal history, command arguments, repository or reports.
+if ($Mode -eq 'TelegramSetup') {
+    $stage = [IO.Path]::GetFullPath([string]$PSCommandPath)
+    $live = Join-Path $Root 'Tools\IPTV-Manager-Watchdog.ps1'
+    $expectedStage = Join-Path $Root 'Tools\IPTV-Manager-Watchdog.next.ps1'
+    $backup = 'C:\ReservLampac\IPTV-SuperTV-Current-Rollback\IPTV-Manager-Watchdog-preDedicated.ps1'
+    $cfgDir = Join-Path $env:ProgramData 'IPTV-Manager'
+    $cfgFile = Join-Path $cfgDir 'telegram.json'
+    $taskName = 'IPTV-Manager-Watchdog'
+    $cfgCreated=$false
+    $swapped=$false
+    $taskChanged=$false
+    $token=$null
+    $plain=$null
+    $oldAction=$null
+    try {
+        if ($stage -ine $expectedStage) { throw 'WRONG_SETUP_FILE_PATH' }
+        if (!(Test-Path $live -PathType Leaf)) { throw 'CURRENT_WATCHDOG_MISSING' }
+        if (Test-Path $backup) { throw 'ROLLBACK_ALREADY_EXISTS' }
+        if (Test-Path $cfgFile) { throw 'LAMPAC_TELEGRAM_ALREADY_CONFIGURED' }
+        $task=Get-ScheduledTask -TaskName $taskName -ErrorAction Stop
+        if ($task.State -eq 'Running') { throw 'SCHEDULE_TASK_IS_RUNNING' }
+        if (@($task.Actions).Count -ne 1) { throw 'UNEXPECTED_TASK_ACTIONS' }
+        $oldAction=$task.Actions[0]
+        if ($oldAction.Arguments -match '(?<!\S)-Notify(?!\S)' -or
+            $oldAction.Arguments -notmatch 'IPTV-Manager-Watchdog[.]ps1') {
+            throw 'TASK_ALREADY_NOTIFYING_OR_WRONG_TARGET'
+        }
+        try { $token=([string](Get-Clipboard -Raw -ErrorAction Stop)).Trim() }
+        catch { throw 'WINDOWS_CLIPBOARD_NOT_ACCESSIBLE' }
+        if ($token -notmatch '^\d+:[A-Za-z0-9_-]{30,}$') {
+            throw 'COPY_BOTFATHER_TOKEN_TO_CLIPBOARD'
+        }
+        try { Set-Clipboard -Value '' -ErrorAction Stop }
+        catch { Write-Host 'WARNING_CLEAR_CLIPBOARD_MANUALLY' }
+        $api='https://api.telegram.org/bot'+$token
+        try {
+            $me=Invoke-RestMethod -Uri ($api+'/getMe') -TimeoutSec 20 -ErrorAction Stop
+            if (!$me.ok -or $me.result.username -ine 'LampacNG_Monitor_bot') {
+                throw 'INCORRECT_BOT_USERNAME'
+            }
+            Write-Host 'BOT_VERIFIED: @LampacNG_Monitor_bot'
+            $updates=Invoke-RestMethod -Uri ($api+'/getUpdates?limit=100&timeout=0') -TimeoutSec 20 -ErrorAction Stop
+        } catch { throw 'BOT_VERIFICATION_OR_UPDATES_FAILED' }
+        $channels=@{}
+        foreach ($u in @($updates.result)) {
+            foreach ($field in @('channel_post','my_chat_member','edited_channel_post')) {
+                $event=$u.$field
+                if ($null -ne $event -and $null -ne $event.chat -and
+                    $event.chat.type -eq 'channel' -and
+                    $event.chat.title -eq 'Lampac — Мониторинг') {
+                    $channels[[string]$event.chat.id]=$true
+                }
+            }
+        }
+        if ($channels.Count -ne 1) { throw 'POST_MESSAGE_TO_LAMPAC_CHANNEL_THEN_RETRY' }
+        $chatId=@($channels.Keys)[0]
+        try {
+            $member=Invoke-RestMethod -Uri ($api+'/getChatMember?chat_id='+$chatId+'&user_id='+[string]$me.result.id) -TimeoutSec 20 -ErrorAction Stop
+            if (!$member.ok -or $member.result.status -notin @('administrator','creator') -or
+                ($member.result.status -eq 'administrator' -and $member.result.can_post_messages -ne $true)) {
+                throw 'BOT_MISSING_POST_PERMISSION'
+            }
+        } catch { throw 'LAMPAC_BOT_NEEDS_POST_PERMISSION' }
+        Write-Host 'PRIVATE_CHANNEL: VERIFIED'
+        Add-Type -AssemblyName System.Security
+        $plain=[Text.Encoding]::UTF8.GetBytes($token)
+        $protected=[Security.Cryptography.ProtectedData]::Protect(
+            $plain,$null,[Security.Cryptography.DataProtectionScope]::LocalMachine)
+        New-Item -ItemType Directory -Path $cfgDir -Force | Out-Null
+        [IO.File]::WriteAllBytes($cfgFile,[byte[]]::new(0))
+        $cfgCreated=$true
+        $null=& icacls.exe $cfgFile /inheritance:r /grant:r '*S-1-5-18:F' '*S-1-5-32-544:F'
+        if ($LASTEXITCODE -ne 0) { throw 'PRIVATE_CONFIG_ACL_FAILED' }
+        $config=@{TokenProtected=[Convert]::ToBase64String($protected);ChatId=$chatId}|ConvertTo-Json -Compress
+        [IO.File]::WriteAllText($cfgFile,$config,[Text.UTF8Encoding]::new($false))
+        if (!(Send-TelegramMessage 'Lampac Monitor: тестовое сообщение. Ночные отчёты будут приходить сюда.')) {
+            throw 'CHANNEL_TEST_MESSAGE_FAILED'
+        }
+        Write-Host 'TEST_MESSAGE: DELIVERED_TO_LAMPAC'
+        Copy-Item -LiteralPath $live -Destination $backup -ErrorAction Stop
+        [IO.File]::Move($stage,$live,$true)
+        $swapped=$true
+        $args=$oldAction.Arguments.Trim()+' -Notify'
+        $action=New-ScheduledTaskAction -Execute $oldAction.Execute -Argument $args
+        $null=Set-ScheduledTask -TaskName $taskName -Action $action -ErrorAction Stop
+        $taskChanged=$true
+        $verify=Get-ScheduledTask -TaskName $taskName -ErrorAction Stop
+        if ($verify.Actions[0].Arguments -notmatch '(?<!\S)-Notify(?!\S)') {
+            throw 'TASK_ACTION_VERIFICATION_FAILED'
+        }
+        Write-Host 'RESULT: DEDICATED_LAMPAC_TELEGRAM_ENABLED'
+        Write-Host ('NEXT_RUN: '+(Get-ScheduledTaskInfo -TaskName $taskName).NextRunTime)
+    } catch {
+        $reason=$_.Exception.Message
+        if ($reason -notmatch '^[A-Z][A-Z0-9_]+$') { $reason='LAMPAC_SETUP_FAILED' }
+        if ($swapped) {
+            try { Copy-Item -LiteralPath $backup -Destination $live -Force -ErrorAction Stop } catch {}
+        }
+        if ($taskChanged -or $swapped) {
+            try { $null=Set-ScheduledTask -TaskName $taskName -Action $oldAction -ErrorAction Stop } catch {}
+        }
+        if ($cfgCreated) {
+            try { Remove-Item -LiteralPath $cfgFile -Force -ErrorAction Stop } catch {}
+        }
+        throw $reason
+    } finally {
+        if ($null -ne $plain) {[Array]::Clear($plain,0,$plain.Length)}
+        $token=$null
+        Remove-Variable token,api,plain,protected,config -ErrorAction SilentlyContinue
+        if (Test-Path -LiteralPath $expectedStage) {
+            Remove-Item -LiteralPath $expectedStage -Force -ErrorAction SilentlyContinue
+        }
+    }
+    return
+}
+
 if ($Mode -eq 'TelegramTest') {
     $msg=("IPTV Manager: тест Telegram-уведомлений." + [Environment]::NewLine +
           "Каталог: $($main.Count) каналов / $($groups.Count) групп." + [Environment]::NewLine +
