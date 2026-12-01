@@ -98,3 +98,15 @@ The read-only server search `*Watchdog*.ps1` under `C:\IPTV-Manager\Tools`, `C:\
 **Целевая политика:** health каждые 30 минут; выборка FFprobe/HLS с ротацией каждые 6 часов; ежедневная сводка по качеству источников, резервам, EPG и изменениям входных M3U; Telegram только при повторной существенной проблеме; обновление опубликованного каталога и конфигураций — только после проверки и подтверждения. AutoPublish OFF, service restart OFF. Не путать доступность сегмента с доказательством декодируемости изображения и звука. Приватные upstream ссылки не публиковать в GitHub или логи.
 
 **Следующее фактическое действие:** на Windows Server 2022 выяснить точные установленные пути Watchdog и существующих IPTV Scheduled Tasks одной безопасной выборкой по названиям; затем обновить именно существующий файл и **только после успешного Preview** включить одно расписание. Не создавать новый Watchdog под новым именем.
+
+## 9. Legacy task removal confirmed and one live-catalog Watchdog prepared
+
+Operator has confirmed the final result LEGACY_IPTV_TASKS_REMOVED after deleting all five legacy IPTV scheduled tasks, with XML backup in C:\ReservLampac\IPTV-SuperTV-Current-Rollback\Legacy-IPTV-Tasks. Do not restore old UA/RU/EPG tasks. Lampac-Chromium-Watchdog is unrelated and retained.
+
+Policy: dynamic current catalog, not an exact fixed channel count. The twelve user-approved groups are the established organization but can be expanded. EPG is optional. Nightly unattended monitoring must test rotating real video and audio via installed FFprobe and HLS transport and identify persistent failures. Historical dead URL sets should not be used as automatic fallbacks. Updated input M3Us must be provided or fetched from proven update sources; the relay alone does not refresh upstream tokens.
+
+Single permanent code candidate: Tools/IPTV-Manager-Watchdog.ps1 at commit 1ba816af5fcea70325b9e50b253a81ffcd0b24f5. It reads the two canonical published M3U, verifies metadata parity and dynamic count, StreamGate health, FFprobe video/audio and sample Samsung HLS manifests; rotates samples across groups; writes only data/watchdog/state.json and latest.json; NO publication, service restarts or task changes. It has not been installed or run on the Windows server yet. Install only with SelfTest then a small real Run and then one nightly scheduled task. Existing tools are reused, not duplicated.
+
+The script currently logs repeated failures to local reports; it DOES NOT YET send Telegram notifications. Add notifications only after successful unattended checks and secure configuration without exposing tokens in GitHub.
+
+After successful first monitor run: clean old public M3Us and JS and verify obsolete URLs return 404, shut down pilots 9187/9191 by exact PID, remove obsolete CheckerBridge/FullScan/Release/RU-UA/EPG scripts and staging based on active dependency inventory. Keep working 9186, 9190, main and Samsung canonical playlists, active IPTV+ and one rollback. Do not remove unrelated Lampac/Plex folders.
