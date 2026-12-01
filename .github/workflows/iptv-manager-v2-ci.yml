@@ -1,0 +1,42 @@
+name: IPTV Manager v2 inventory safety
+
+on:
+  pull_request:
+    paths:
+      - 'tools/iptv-manager/**'
+      - 'docs/IPTV-Manager-v2-CLEAN-REBUILD.md'
+      - '.github/workflows/iptv-manager-v2-ci.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  inventory-windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Parse PowerShell and test synthetic inventory (no deletion)
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $script = 'tools/iptv-manager/IPTVManager.ps1'
+          $tokens=$null; $issues=$null
+          [System.Management.Automation.Language.Parser]::ParseFile($script,[ref]$tokens,[ref]$issues) | Out-Null
+          if ($issues.Count) { $issues | Format-List; throw 'PARSE_FAILED' }
+          $root = Join-Path $env:RUNNER_TEMP 'safe-iptv-fixture'
+          $base = Join-Path $root 'IPTV-Manager'
+          $reserve = Join-Path $root 'ReservLampac'
+          $logs = Join-Path $root 'CaddyLogs'
+          New-Item -ItemType Directory -Force -Path (Join-Path $base 'data\supertelevidenie\staging\OldDraft'),(Join-Path $base 'Managed'),$reserve,$logs | Out-Null
+          $fixture = Join-Path $base 'data\supertelevidenie\staging\OldDraft\test.tmp'
+          [IO.File]::WriteAllText($fixture,'1234567890')
+          $output = Join-Path $root 'Inventory.json'
+          & $script -Action Inventory -BasePath $base -ReservePath $reserve -CaddyLogsPath $logs -LampacLogsPath (Join-Path $root 'Missing') -OutputPath $output -MaxSeconds 25
+          if (!(Test-Path $fixture)) { throw 'FIXTURE_DELETED' }
+          if (!(Test-Path $output)) { throw 'NO_REPORT' }
+          $report = Get-Content $output -Raw | ConvertFrom-Json
+          if ($report.CleanupApproved -ne $false) { throw 'CLEANUP_APPROVED_WITHOUT_AUTHORIZATION' }
+          if ($report.DirectoryScans.Count -lt 2) { throw 'MISSING_DIRECTORY_ROWS' }
+          if (!($report.DirectoryScans | Where-Object { $_.Path -eq (Split-Path $fixture -Parent) -and $_.Bytes -eq 10 })) { throw 'INCORRECT_FOLDER_SIZE' }
+          Write-Host 'RESULT: INVENTORY_CI_PASS; NO_DELETION'
